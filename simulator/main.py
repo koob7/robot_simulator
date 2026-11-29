@@ -108,6 +108,17 @@ class MainWindow(QtWidgets.QSplitter):
         self.setStretchFactor(0, 2)  # robot_viewport
         self.setStretchFactor(1, 1)  # tabs
 
+    def closeEvent(self, event):
+        self.velocity_tab.stop_render_thread()
+        if self.robot_vision_tab.vision_thread is not None:
+            self.robot_vision_tab.disconnect_from_camera()
+        self.usart_control.disconnect()
+
+        event.accept()
+        app = QtWidgets.QApplication.instance()
+        if app is not None:
+            app.quit()
+
 if __name__ == "__main__":
     app = QtWidgets.QApplication(sys.argv)
 

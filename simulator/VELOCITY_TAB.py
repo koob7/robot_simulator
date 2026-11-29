@@ -53,10 +53,13 @@ class VELOCITY_TAB(QtWidgets.QWidget):
 
 		self.render_thread.start()
 
-	def closeEvent(self, event):
+	def stop_render_thread(self):
 		self.render_worker.stop()
 		self.render_thread.quit()
 		self.render_thread.wait()
+
+	def closeEvent(self, event):
+		self.stop_render_thread()
 		event.accept()
 
 

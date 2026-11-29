@@ -453,6 +453,13 @@ class ROBOT_VISION_TAB(QtWidgets.QWidget):
                 determine_pose_interface.camera.get_scale_factor()
             )
 
+        cv2.waitKey(1)
+        for window_name in tuple(self.camera_window_names):
+            if cv2.getWindowProperty(window_name, cv2.WND_PROP_VISIBLE) < 1:
+                self.camera_window_names.discard(window_name)
+                self.disconnect_from_camera()
+                return
+
         self.camera_window_names.clear()
         for window_name, frame in zip(camera_names, frames):
             if frame is None:
