@@ -112,6 +112,7 @@ class ROBOT_VISION_TAB(QtWidgets.QWidget):
         self.pose_table_units = ["mm", "mm", "mm", "deg", "deg", "deg"]
         self.camera_tip_angles = [None] * 6
         self.camera_direct_angles = [None] * 6
+        self.arm_1_bound = None
 
         self.pose_table = QtWidgets.QTableWidget(6, len(self.pose_table_headers))
         self.pose_table.setHorizontalHeaderLabels(self.pose_table_headers)
@@ -120,7 +121,7 @@ class ROBOT_VISION_TAB(QtWidgets.QWidget):
         self.pose_table.verticalHeader().setVisible(False)
         self.pose_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.Stretch)
         self.pose_table.setAlternatingRowColors(True)
-        self.pose_table.setMinimumWidth(500)
+        self.pose_table.setMinimumWidth(560)
 
         for idx, (name, unit) in enumerate(zip(self.pose_table_names, self.pose_table_units)):
             axis_item = QtWidgets.QTableWidgetItem(f"{name} [{unit}]")
@@ -151,7 +152,7 @@ class ROBOT_VISION_TAB(QtWidgets.QWidget):
         self.angle_table.verticalHeader().setVisible(False)
         self.angle_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.Stretch)
         self.angle_table.setAlternatingRowColors(True)
-        self.angle_table.setMinimumWidth(720)
+        self.angle_table.setMinimumWidth(800)
 
         for idx in range(6):
             axis_item = QtWidgets.QTableWidgetItem(f"Axis {idx + 1}")
@@ -166,6 +167,15 @@ class ROBOT_VISION_TAB(QtWidgets.QWidget):
         angle_layout = QtWidgets.QVBoxLayout(angle_group)
         angle_layout.addWidget(self.angle_table)
         self.main_layout.addWidget(angle_group)
+
+        arm_1_bend_group = QtWidgets.QGroupBox("Arm 1 bend")
+        arm_1_bend_layout = QtWidgets.QHBoxLayout(arm_1_bend_group)
+        arm_1_bend_layout.addWidget(QtWidgets.QLabel("Angle [deg]:"))
+        self.arm_1_bound_display = QtWidgets.QLineEdit("-")
+        self.arm_1_bound_display.setReadOnly(True)
+        self.arm_1_bound_display.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        arm_1_bend_layout.addWidget(self.arm_1_bound_display)
+        self.main_layout.addWidget(arm_1_bend_group)
 
         self.robot_control.status_updated.connect(self.update_axis_values)
 
@@ -252,6 +262,9 @@ class ROBOT_VISION_TAB(QtWidgets.QWidget):
             self.angle_table.item(idx, 3).setText(direct_text)
             self.angle_table.item(idx, 4).setText(tip_difference)
             self.angle_table.item(idx, 5).setText(direct_difference)
+
+        arm_1_bound_text = "-" if self.arm_1_bound is None else f"{self.arm_1_bound:.3f}"
+        self.arm_1_bound_display.setText(arm_1_bound_text)
 
     def connect_to_camera(self):
 
@@ -341,7 +354,13 @@ class ROBOT_VISION_TAB(QtWidgets.QWidget):
 
         if 54 in markers and 61 in markers:
             axis_1_2_mutual_pose = vision_helper.get_marker_mutal_pose_YZ(markers, pairs=[(54, 61)])
-            
+            self.camera_direct_angles[0] = axis_1_2_mutual_pose.get((54, 61), [None] * 6)[3]
+            self.camera_direct_angles[1] = axis_1_2_mutual_pose.get((54, 61), [None] * 6)[4]
+
+        if 61 in markers and 64 in markers:
+            arm_1_bound = vision_helper.get_marker_mutal_pose_Z(markers, pairs=[(61, 64)])
+            self.arm_1_bound = arm_1_bound.get((61, 64), [None] * 6)[3]
+        self.update_axis_values()
 
         marker_pose = vision_helper.get_best_marker(markers, (59, 62, 60, 58, 63))
         if marker_pose is None or 54 not in markers:
