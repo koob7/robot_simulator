@@ -121,7 +121,8 @@ class ROBOT_VISION_TAB(QtWidgets.QWidget):
         self.pose_table.verticalHeader().setVisible(False)
         self.pose_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.Stretch)
         self.pose_table.setAlternatingRowColors(True)
-        self.pose_table.setMinimumWidth(560)
+        self.pose_table.setMinimumWidth(300)
+        self.pose_table.setMinimumHeight(220)
 
         for idx, (name, unit) in enumerate(zip(self.pose_table_names, self.pose_table_units)):
             axis_item = QtWidgets.QTableWidgetItem(f"{name} [{unit}]")
@@ -152,7 +153,8 @@ class ROBOT_VISION_TAB(QtWidgets.QWidget):
         self.angle_table.verticalHeader().setVisible(False)
         self.angle_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.Stretch)
         self.angle_table.setAlternatingRowColors(True)
-        self.angle_table.setMinimumWidth(800)
+        self.angle_table.setMinimumWidth(300)
+        self.angle_table.setMinimumHeight(220)
 
         for idx in range(6):
             axis_item = QtWidgets.QTableWidgetItem(f"Axis {idx + 1}")
@@ -337,11 +339,7 @@ class ROBOT_VISION_TAB(QtWidgets.QWidget):
         self.kinematic_manager.hide_camera_robot()
         return
 
-    @QtCore.Slot(object)
-    def update_reached_value(self, markers):
-        if markers is None:
-            return
-
+    def update_direct_angles(self, markers):
         if 54 in markers:
             base_pose = markers[54]["qr_tvec"].reshape(3)
             base_R = markers[54]["qr_R"]
@@ -356,12 +354,27 @@ class ROBOT_VISION_TAB(QtWidgets.QWidget):
             axis_1_2_mutual_pose = vision_helper.get_marker_mutal_pose_YZ(markers, pairs=[(54, 61)])
             self.camera_direct_angles[0] = axis_1_2_mutual_pose.get((54, 61), [None] * 6)[3]
             self.camera_direct_angles[1] = axis_1_2_mutual_pose.get((54, 61), [None] * 6)[4]
+            self.camera_direct_angles[1] += 90  # korekta oś 2
 
         if 61 in markers and 64 in markers:
             arm_1_bound = vision_helper.get_marker_mutal_pose_Z(markers, pairs=[(61, 64)])
             self.arm_1_bound = arm_1_bound.get((61, 64), [None] * 6)[3]
+
+        arm_2_3_marker = vision_helper.get_best_marker(markers, (47, 55, 57, 48))
+        if 61 in markers and arm_2_3_marker is not None:
+            arm_1_23_mutual_pose = vision_helper.get_marker_mutal_pose_XZ(markers, pairs=[(61, arm_2_3_marker["qr_id"])])
+            self.camera_direct_angles[2] = -arm_1_23_mutual_pose.get((61, arm_2_3_marker["qr_id"]), [None] * 6)[3]
+            self.camera_direct_angles[3] = arm_1_23_mutual_pose.get((61, arm_2_3_marker["qr_id"]), [None] * 6)[4]
+
+        arm_3_4_marker = vision_helper.get_best_marker(markers, (59, 62, 60, 58, 63))
+        if arm_2_3_marker is not None and arm_3_4_marker is not None:
+            arm_23_34_mutual_pose = vision_helper.get_marker_mutal_pose_XZ(markers, pairs=[(arm_2_3_marker["qr_id"], arm_3_4_marker["qr_id"])])
+            self.camera_direct_angles[4] = arm_23_34_mutual_pose.get((arm_2_3_marker["qr_id"], arm_3_4_marker["qr_id"]), [None] * 6)[3]
+            self.camera_direct_angles[5] = arm_23_34_mutual_pose.get((arm_2_3_marker["qr_id"], arm_3_4_marker["qr_id"]), [None] * 6)[4]
+
         self.update_axis_values()
 
+    def update_tip_angles(self, markers):
         marker_pose = vision_helper.get_best_marker(markers, (59, 62, 60, 58, 63))
         if marker_pose is None or 54 not in markers:
             return
@@ -385,7 +398,7 @@ class ROBOT_VISION_TAB(QtWidgets.QWidget):
         else:
             return
 
-
+        # sprawdzamy który marker docelowy wybraliśmy a następnie przesuwamy jego środek do końcówki robota
         for distance_mm, axis in offsets:
             tvec += distance_mm / 1000 * marker_R[:, axis]
 
@@ -410,10 +423,6 @@ class ROBOT_VISION_TAB(QtWidgets.QWidget):
         pich = self.reached_value[4]
         yaw  = self.reached_value[5]
 
-        # tutaj trzeba sprawdzić który marker docelowy wybraliśmy a następnie przesunąć jego środek do końcówki robota
-        # rotacja powinna zdostosowana w zależności od tego w którym miejscu marker został zamontowany na kostce robota
-        # przypadek markerów 54, 62 jest najprostszy bo zakłada że magnes jest naklejony na czubku robota (zgodnie z osią obrotu osi 6)
-
         self.reached_value[0] = y
         self.reached_value[1] = x
         self.reached_value[2] = z
@@ -421,17 +430,20 @@ class ROBOT_VISION_TAB(QtWidgets.QWidget):
         self.reached_value[4] = roll
         self.reached_value[5] = pich
 
-        try:
-            degrees = calculate_ik(*self.reached_value)
-            self.camera_tip_angles = list(degrees)
-        except Exception:
-            degrees = None
-            self.camera_tip_angles = [None] * 6
+        degrees = calculate_ik(*self.reached_value)
+        self.camera_tip_angles = list(degrees)
 
+        self.kinematic_manager.rotate_camera_robot(*degrees)
+
+    @QtCore.Slot(object)
+    def update_reached_value(self, markers):
+        if markers is None:
+            return
+
+        self.update_direct_angles(markers)
+        self.update_tip_angles(markers)
         self.update_axis_values()
 
-        if degrees is not None:
-            self.kinematic_manager.rotate_camera_robot(*degrees)
 
     @QtCore.Slot(object)
     def update_frames(self, pose_and_frames):
