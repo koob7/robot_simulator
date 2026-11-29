@@ -28,7 +28,7 @@ class VisionWorker(QtCore.QObject):
     def run(self):
         try:
             while self.running and self.determine_pose_interface.is_ready():
-                # markers, frames = self.determine_pose_interface.get_mean(10, default_corrections=False)
+                # markers, frames = self.determine_pose_interface.get_mean(10, default_corrections=True)
                 markers, frames = self.determine_pose_interface.find_markers(default_corrections=True)
                 if markers is not None:
                     self.result_ready.emit(markers)
