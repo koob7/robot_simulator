@@ -333,6 +333,7 @@ class ROBOT_VISION_TAB(QtWidgets.QWidget):
         self.reached_value = 6*[None]
         self.camera_tip_angles = [None] * 6
         self.camera_direct_angles = [None] * 6
+        self.arm_1_bound = None
         self.update_axis_values()
         
         self.toggle_connect_button(False)
@@ -355,22 +356,33 @@ class ROBOT_VISION_TAB(QtWidgets.QWidget):
             self.camera_direct_angles[0] = axis_1_2_mutual_pose.get((54, 61), [None] * 6)[3]
             self.camera_direct_angles[1] = axis_1_2_mutual_pose.get((54, 61), [None] * 6)[4]
             self.camera_direct_angles[1] += 90  # korekta oś 2
+        else:
+            self.camera_direct_angles[0] = None
+            self.camera_direct_angles[1] = None
 
         if 61 in markers and 64 in markers:
             arm_1_bound = vision_helper.get_marker_mutal_pose_Z(markers, pairs=[(61, 64)])
             self.arm_1_bound = arm_1_bound.get((61, 64), [None] * 6)[3]
+        else:
+            self.arm_1_bound = None
 
         arm_2_3_marker = vision_helper.get_best_marker(markers, (47, 55, 57, 48))
         if 61 in markers and arm_2_3_marker is not None:
             arm_1_23_mutual_pose = vision_helper.get_marker_mutal_pose_XZ(markers, pairs=[(61, arm_2_3_marker["qr_id"])])
             self.camera_direct_angles[2] = -arm_1_23_mutual_pose.get((61, arm_2_3_marker["qr_id"]), [None] * 6)[3]
             self.camera_direct_angles[3] = arm_1_23_mutual_pose.get((61, arm_2_3_marker["qr_id"]), [None] * 6)[4]
+        else:
+            self.camera_direct_angles[2] = None
+            self.camera_direct_angles[3] = None
 
         arm_3_4_marker = vision_helper.get_best_marker(markers, (59, 62, 60, 58, 63))
         if arm_2_3_marker is not None and arm_3_4_marker is not None:
             arm_23_34_mutual_pose = vision_helper.get_marker_mutal_pose_XZ(markers, pairs=[(arm_2_3_marker["qr_id"], arm_3_4_marker["qr_id"])])
             self.camera_direct_angles[4] = arm_23_34_mutual_pose.get((arm_2_3_marker["qr_id"], arm_3_4_marker["qr_id"]), [None] * 6)[3]
             self.camera_direct_angles[5] = arm_23_34_mutual_pose.get((arm_2_3_marker["qr_id"], arm_3_4_marker["qr_id"]), [None] * 6)[4]
+        else:
+            self.camera_direct_angles[4] = None
+            self.camera_direct_angles[5] = None
 
         self.update_axis_values()
 
